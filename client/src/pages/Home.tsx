@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useLocation, Link } from "wouter";
-import { MessageCircle, Plus, History, Info, Mail, Menu } from "lucide-react";
+import { MessageCircle, Info, Mail, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Orb } from "@/components/Orb";
@@ -46,11 +46,6 @@ export default function Home() {
       setLocation(`/chat/${data.id}`);
     },
   });
-
-  const handleNewChat = () => {
-    sessionStorage.setItem("hajurbaa-onboarding", "true");
-    createConversation.mutate();
-  };
 
   const handleChatWithHajurBaa = () => {
     sessionStorage.setItem("hajurbaa-onboarding", "true");
@@ -144,35 +139,6 @@ export default function Home() {
               >
                 <MessageCircle className="mr-2 h-5 w-5" />
                 Chat with Hajur Baa
-              </Button>
-
-              <Button
-                variant="secondary"
-                onClick={handleNewChat}
-                disabled={createConversation.isPending}
-                className="w-full py-6 text-base rounded-2xl"
-                data-testid="button-new-chat"
-              >
-                <Plus className="mr-2 h-5 w-5" />
-                New Chat
-              </Button>
-
-              <Button
-                variant="outline"
-                className="w-full py-6 text-base rounded-2xl"
-                onClick={() => {
-                  sessionStorage.setItem("hajurbaa-onboarding", "true");
-                  if (conversations.length > 0) {
-                    setLocation(`/chat/${conversations[0].id}`);
-                  } else {
-                    createConversation.mutate();
-                  }
-                }}
-                disabled={createConversation.isPending}
-                data-testid="button-chat-history"
-              >
-                <History className="mr-2 h-5 w-5" />
-                Chat History
               </Button>
             </>
           ) : (
