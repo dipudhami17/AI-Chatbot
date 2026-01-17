@@ -37,12 +37,15 @@ Preferred communication style: Simple, everyday language.
 - **Component Library**: shadcn/ui components with Radix UI primitives
 
 ### Application Pages
-- `/` - Onboarding with 3-second delay before showing entry button
-- `/home` - Main hub with new chat creation and navigation
-- `/chat/:id` - Individual conversation view with streaming messages
-- `/history` - List of past conversations
+- `/` - Main home page with 3-second delayed UI, hamburger menu (About/Contacts), and action buttons (Chat with Hajur Baa, New Chat, Chat History)
+- `/chat/:id` - Individual conversation view with streaming messages, hamburger menu drawer for navigation and chat history management
 - `/about` - Information about Hajur Baa
 - `/contact` - Creator contact information
+
+### User Sessions
+- Each visitor is identified by a unique cookie (`hajurbaa_user`)
+- Users only see their own chat history
+- Sessions persist for 1 year
 
 ## External Dependencies
 
