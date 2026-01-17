@@ -131,16 +131,14 @@ export default function Home() {
 
       </main>
 
-      {showContent && (
-        <button
-          onClick={handleChatWithHajurBaa}
-          className="fixed bottom-6 right-6 z-30 flex items-center gap-2 px-6 py-3 bg-white text-black font-bold rounded-full shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
-          data-testid="button-chat-hajurbaa"
-        >
-          <span>HAJUR BAA ROOM</span>
-          <ArrowRight className="h-5 w-5" />
-        </button>
-      )}
+      <button
+        onClick={handleChatWithHajurBaa}
+        className={`fixed bottom-6 right-6 z-30 flex items-center gap-2 px-6 py-3 bg-white text-black font-bold rounded-full shadow-lg hover:shadow-xl transition-all duration-1000 hover:scale-105 ${showContent ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}
+        data-testid="button-chat-hajurbaa"
+      >
+        <span>HAJUR BAA ROOM</span>
+        <ArrowRight className="h-5 w-5" />
+      </button>
 
       <footer className="relative z-10 py-6 text-center">
         <a
