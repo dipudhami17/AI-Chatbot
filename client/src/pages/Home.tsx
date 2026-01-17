@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { useLocation, Link } from "wouter";
 import { MessageCircle, Plus, History, Info, Mail, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,21 @@ import {
 
 export default function Home() {
   const [, setLocation] = useLocation();
+  const [showContent, setShowContent] = useState(false);
+
+  useEffect(() => {
+    const hasSeenOnboarding = sessionStorage.getItem("hajurbaa-onboarding");
+    if (hasSeenOnboarding) {
+      setShowContent(true);
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setShowContent(true);
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, []);
 
   const { data: conversations = [] } = useQuery<Conversation[]>({
     queryKey: ["/api/conversations"],
@@ -32,10 +48,12 @@ export default function Home() {
   });
 
   const handleNewChat = () => {
+    sessionStorage.setItem("hajurbaa-onboarding", "true");
     createConversation.mutate();
   };
 
   const handleChatWithHajurBaa = () => {
+    sessionStorage.setItem("hajurbaa-onboarding", "true");
     if (conversations.length > 0) {
       setLocation(`/chat/${conversations[0].id}`);
     } else {
@@ -48,48 +66,54 @@ export default function Home() {
       <div className="absolute inset-0 bg-gradient-to-br from-background via-background to-accent/20" />
 
       <header className="relative z-20 flex items-center justify-between p-4 md:p-6">
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="rounded-full"
-              data-testid="button-menu-open"
-            >
-              <Menu className="h-6 w-6" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="w-72">
-            <SheetHeader>
-              <SheetTitle>Menu</SheetTitle>
-              <SheetDescription>Navigate to different sections</SheetDescription>
-            </SheetHeader>
-            <nav className="mt-6 flex flex-col gap-2">
-              <Link href="/about">
+        <div className={`transition-all duration-1000 ${showContent ? 'opacity-100' : 'opacity-0'}`}>
+          {showContent && (
+            <Sheet>
+              <SheetTrigger asChild>
                 <Button
                   variant="ghost"
-                  className="w-full justify-start gap-3"
-                  data-testid="button-nav-about"
+                  size="icon"
+                  className="rounded-full"
+                  data-testid="button-menu-open"
                 >
-                  <Info className="h-5 w-5" />
-                  <span>About</span>
+                  <Menu className="h-6 w-6" />
                 </Button>
-              </Link>
-              <Link href="/contact">
-                <Button
-                  variant="ghost"
-                  className="w-full justify-start gap-3"
-                  data-testid="button-nav-contact"
-                >
-                  <Mail className="h-5 w-5" />
-                  <span>Contacts</span>
-                </Button>
-              </Link>
-            </nav>
-          </SheetContent>
-        </Sheet>
+              </SheetTrigger>
+              <SheetContent side="left" className="w-72">
+                <SheetHeader>
+                  <SheetTitle>Menu</SheetTitle>
+                  <SheetDescription>Navigate to different sections</SheetDescription>
+                </SheetHeader>
+                <nav className="mt-6 flex flex-col gap-2">
+                  <Link href="/about">
+                    <Button
+                      variant="ghost"
+                      className="w-full justify-start gap-3"
+                      data-testid="button-nav-about"
+                    >
+                      <Info className="h-5 w-5" />
+                      <span>About</span>
+                    </Button>
+                  </Link>
+                  <Link href="/contact">
+                    <Button
+                      variant="ghost"
+                      className="w-full justify-start gap-3"
+                      data-testid="button-nav-contact"
+                    >
+                      <Mail className="h-5 w-5" />
+                      <span>Contacts</span>
+                    </Button>
+                  </Link>
+                </nav>
+              </SheetContent>
+            </Sheet>
+          )}
+        </div>
         
-        <ThemeToggle />
+        <div className={`transition-all duration-1000 ${showContent ? 'opacity-100' : 'opacity-0'}`}>
+          {showContent && <ThemeToggle />}
+        </div>
       </header>
 
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4">
@@ -110,37 +134,50 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="flex flex-col gap-3 w-full max-w-xs">
-          <Button
-            onClick={handleChatWithHajurBaa}
-            className="w-full py-6 text-base rounded-2xl"
-            data-testid="button-chat-hajurbaa"
-          >
-            <MessageCircle className="mr-2 h-5 w-5" />
-            Chat with Hajur Baa
-          </Button>
+        <div className={`flex flex-col gap-3 w-full max-w-xs transition-all duration-1000 ${showContent ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+          {showContent ? (
+            <>
+              <Button
+                onClick={handleChatWithHajurBaa}
+                className="w-full py-6 text-base rounded-2xl"
+                data-testid="button-chat-hajurbaa"
+              >
+                <MessageCircle className="mr-2 h-5 w-5" />
+                Chat with Hajur Baa
+              </Button>
 
-          <Button
-            variant="secondary"
-            onClick={handleNewChat}
-            disabled={createConversation.isPending}
-            className="w-full py-6 text-base rounded-2xl"
-            data-testid="button-new-chat"
-          >
-            <Plus className="mr-2 h-5 w-5" />
-            New Chat
-          </Button>
+              <Button
+                variant="secondary"
+                onClick={handleNewChat}
+                disabled={createConversation.isPending}
+                className="w-full py-6 text-base rounded-2xl"
+                data-testid="button-new-chat"
+              >
+                <Plus className="mr-2 h-5 w-5" />
+                New Chat
+              </Button>
 
-          <Link href="/history">
-            <Button
-              variant="outline"
-              className="w-full py-6 text-base rounded-2xl"
-              data-testid="button-chat-history"
-            >
-              <History className="mr-2 h-5 w-5" />
-              Chat History
-            </Button>
-          </Link>
+              <Button
+                variant="outline"
+                className="w-full py-6 text-base rounded-2xl"
+                onClick={() => {
+                  sessionStorage.setItem("hajurbaa-onboarding", "true");
+                  if (conversations.length > 0) {
+                    setLocation(`/chat/${conversations[0].id}`);
+                  } else {
+                    createConversation.mutate();
+                  }
+                }}
+                disabled={createConversation.isPending}
+                data-testid="button-chat-history"
+              >
+                <History className="mr-2 h-5 w-5" />
+                Chat History
+              </Button>
+            </>
+          ) : (
+            <div className="h-[200px]" />
+          )}
         </div>
       </main>
 

@@ -1,8 +1,9 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import OpenAI from "openai";
 import { z } from "zod";
+import { randomUUID } from "crypto";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -60,13 +61,27 @@ function getRandomDelay(): number {
   return Math.floor(Math.random() * 2000) + 2000;
 }
 
+function getUserId(req: Request, res: Response): string {
+  let userId = req.cookies?.hajurbaa_user;
+  if (!userId) {
+    userId = randomUUID();
+    res.cookie("hajurbaa_user", userId, {
+      maxAge: 365 * 24 * 60 * 60 * 1000,
+      httpOnly: true,
+      sameSite: "lax",
+    });
+  }
+  return userId;
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
   app.get("/api/conversations", async (req, res) => {
     try {
-      const conversations = await storage.getAllConversations();
+      const userId = getUserId(req, res);
+      const conversations = await storage.getAllConversations(userId);
       res.json(conversations);
     } catch (error) {
       console.error("Error fetching conversations:", error);
@@ -76,6 +91,7 @@ export async function registerRoutes(
 
   app.get("/api/conversations/:id", async (req, res) => {
     try {
+      const userId = getUserId(req, res);
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid conversation ID" });
@@ -84,6 +100,9 @@ export async function registerRoutes(
       const conversation = await storage.getConversation(id);
       if (!conversation) {
         return res.status(404).json({ error: "Conversation not found" });
+      }
+      if (conversation.userId !== userId) {
+        return res.status(403).json({ error: "Access denied" });
       }
       const messages = await storage.getMessagesByConversation(id);
       res.json({ ...conversation, messages });
@@ -95,12 +114,13 @@ export async function registerRoutes(
 
   app.post("/api/conversations", async (req, res) => {
     try {
+      const userId = getUserId(req, res);
       const result = createConversationSchema.safeParse(req.body);
       if (!result.success) {
         return res.status(400).json({ error: result.error.errors[0]?.message || "Invalid request" });
       }
       
-      const conversation = await storage.createConversation(result.data.title);
+      const conversation = await storage.createConversation(userId, result.data.title);
       res.status(201).json(conversation);
     } catch (error) {
       console.error("Error creating conversation:", error);
@@ -110,6 +130,7 @@ export async function registerRoutes(
 
   app.delete("/api/conversations/:id", async (req, res) => {
     try {
+      const userId = getUserId(req, res);
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ error: "Invalid conversation ID" });
@@ -118,6 +139,9 @@ export async function registerRoutes(
       const conversation = await storage.getConversation(id);
       if (!conversation) {
         return res.status(404).json({ error: "Conversation not found" });
+      }
+      if (conversation.userId !== userId) {
+        return res.status(403).json({ error: "Access denied" });
       }
       
       await storage.deleteConversation(id);
@@ -130,6 +154,7 @@ export async function registerRoutes(
 
   app.post("/api/conversations/:id/messages", async (req, res) => {
     try {
+      const userId = getUserId(req, res);
       const conversationId = parseInt(req.params.id);
       if (isNaN(conversationId)) {
         return res.status(400).json({ error: "Invalid conversation ID" });
@@ -138,6 +163,9 @@ export async function registerRoutes(
       const conversation = await storage.getConversation(conversationId);
       if (!conversation) {
         return res.status(404).json({ error: "Conversation not found" });
+      }
+      if (conversation.userId !== userId) {
+        return res.status(403).json({ error: "Access denied" });
       }
 
       const result = createMessageSchema.safeParse(req.body);

@@ -1,14 +1,23 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useLocation, Link } from "wouter";
-import { ArrowLeft, Trash2, Home } from "lucide-react";
+import { Menu, Home, Plus, Trash2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ChatMessage, StreamingMessage } from "@/components/ChatMessage";
 import { ChatInput } from "@/components/ChatInput";
 import { TypingIndicator } from "@/components/TypingIndicator";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Message, Conversation } from "@shared/schema";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+  SheetDescription,
+} from "@/components/ui/sheet";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface ConversationWithMessages extends Conversation {
   messages: Message[];
@@ -21,11 +30,33 @@ export default function Chat() {
   const [isTyping, setIsTyping] = useState(false);
   const [streamingContent, setStreamingContent] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const { data: conversation, isLoading, refetch } = useQuery<ConversationWithMessages>({
     queryKey: ["/api/conversations", conversationId],
     enabled: conversationId > 0,
+  });
+
+  const { data: allConversations = [] } = useQuery<Conversation[]>({
+    queryKey: ["/api/conversations"],
+  });
+
+  const createConversation = useMutation({
+    mutationFn: () => apiRequest("POST", "/api/conversations", { title: "New Chat" }),
+    onSuccess: async (response) => {
+      const data = await response.json();
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
+      setSheetOpen(false);
+      setLocation(`/chat/${data.id}`);
+    },
+  });
+
+  const deleteConversation = useMutation({
+    mutationFn: (id: number) => apiRequest("DELETE", `/api/conversations/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
+    },
   });
 
   const scrollToBottom = () => {
@@ -42,7 +73,6 @@ export default function Chat() {
     setIsStreaming(false);
 
     try {
-      // Using raw fetch for SSE streaming - apiRequest doesn't support Server-Sent Events
       const response = await fetch(`/api/conversations/${conversationId}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -84,7 +114,7 @@ export default function Chat() {
               setIsStreaming(false);
             }
           } catch (e) {
-            // Ignore JSON parse errors for incomplete data
+            // Ignore JSON parse errors
           }
         }
       }
@@ -95,16 +125,24 @@ export default function Chat() {
     }
   };
 
-  const handleClearChat = async () => {
-    if (confirm("Are you sure you want to delete this conversation?")) {
-      try {
-        await apiRequest("DELETE", `/api/conversations/${conversationId}`);
-        queryClient.invalidateQueries({ queryKey: ["/api/conversations"] });
-        setLocation("/home");
-      } catch (error) {
-        console.error("Failed to delete conversation:", error);
+  const handleDeleteConversation = async (id: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (confirm("Delete this conversation?")) {
+      await deleteConversation.mutateAsync(id);
+      if (id === conversationId) {
+        const remaining = allConversations.filter(c => c.id !== id);
+        if (remaining.length > 0) {
+          setLocation(`/chat/${remaining[0].id}`);
+        } else {
+          setLocation("/");
+        }
       }
     }
+  };
+
+  const handleNewChat = () => {
+    createConversation.mutate();
   };
 
   if (isLoading) {
@@ -122,11 +160,80 @@ export default function Chat() {
     <div className="min-h-screen flex flex-col bg-background">
       <header className="sticky top-0 z-10 flex items-center justify-between gap-2 px-4 py-3 bg-background/95 backdrop-blur border-b border-border">
         <div className="flex items-center gap-2">
-          <Link href="/home">
-            <Button variant="ghost" size="icon" className="rounded-full" data-testid="button-back-home">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-          </Link>
+          <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="rounded-full" data-testid="button-menu-open">
+                <Menu className="h-5 w-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="w-72 flex flex-col">
+              <SheetHeader>
+                <SheetTitle>Hajur Baa</SheetTitle>
+                <SheetDescription>Navigation and chat history</SheetDescription>
+              </SheetHeader>
+              
+              <div className="mt-6 flex flex-col gap-2">
+                <Link href="/">
+                  <Button
+                    variant="ghost"
+                    className="w-full justify-start gap-3"
+                    onClick={() => setSheetOpen(false)}
+                    data-testid="button-nav-home"
+                  >
+                    <Home className="h-5 w-5" />
+                    <span>Return to Home</span>
+                  </Button>
+                </Link>
+                <Button
+                  variant="secondary"
+                  className="w-full justify-start gap-3"
+                  onClick={handleNewChat}
+                  disabled={createConversation.isPending}
+                  data-testid="button-new-chat"
+                >
+                  <Plus className="h-5 w-5" />
+                  <span>New Chat</span>
+                </Button>
+              </div>
+
+              <div className="mt-6 flex-1 flex flex-col min-h-0">
+                <h3 className="text-sm font-medium text-muted-foreground mb-2 px-1">Chat History</h3>
+                <ScrollArea className="flex-1">
+                  <div className="flex flex-col gap-1 pr-3">
+                    {allConversations.length === 0 ? (
+                      <p className="text-sm text-muted-foreground px-1">No conversations yet</p>
+                    ) : (
+                      allConversations.map((conv) => (
+                        <div
+                          key={conv.id}
+                          className={`group flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer hover-elevate ${
+                            conv.id === conversationId ? "bg-accent" : ""
+                          }`}
+                          onClick={() => {
+                            setSheetOpen(false);
+                            setLocation(`/chat/${conv.id}`);
+                          }}
+                          data-testid={`button-chat-${conv.id}`}
+                        >
+                          <MessageCircle className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <span className="flex-1 text-sm truncate">{conv.title}</span>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive"
+                            onClick={(e) => handleDeleteConversation(conv.id, e)}
+                            data-testid={`button-delete-${conv.id}`}
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </ScrollArea>
+              </div>
+            </SheetContent>
+          </Sheet>
           <div>
             <h1 className="text-lg font-semibold">Hajur Baa</h1>
             {isTyping && (
@@ -138,23 +245,7 @@ export default function Chat() {
           </div>
         </div>
         
-        <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={handleClearChat}
-            className="rounded-full text-destructive hover:text-destructive"
-            data-testid="button-clear-chat"
-          >
-            <Trash2 className="h-5 w-5" />
-          </Button>
-          <Link href="/home">
-            <Button variant="ghost" size="icon" className="rounded-full" data-testid="button-home">
-              <Home className="h-5 w-5" />
-            </Button>
-          </Link>
-          <ThemeToggle />
-        </div>
+        <ThemeToggle />
       </header>
 
       <main className="flex-1 overflow-y-auto px-4 py-6">

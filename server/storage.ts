@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type Conversation, type InsertConversation, type Message, type InsertMessage } from "@shared/schema";
+import { type User, type InsertUser, type Conversation, type Message } from "@shared/schema";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -7,8 +7,8 @@ export interface IStorage {
   createUser(user: InsertUser): Promise<User>;
   
   getConversation(id: number): Promise<Conversation | undefined>;
-  getAllConversations(): Promise<Conversation[]>;
-  createConversation(title: string): Promise<Conversation>;
+  getAllConversations(userId: string): Promise<Conversation[]>;
+  createConversation(userId: string, title: string): Promise<Conversation>;
   deleteConversation(id: number): Promise<void>;
   
   getMessagesByConversation(conversationId: number): Promise<Message[]>;
@@ -51,16 +51,17 @@ export class MemStorage implements IStorage {
     return this.conversations.get(id);
   }
 
-  async getAllConversations(): Promise<Conversation[]> {
-    return Array.from(this.conversations.values()).sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
+  async getAllConversations(userId: string): Promise<Conversation[]> {
+    return Array.from(this.conversations.values())
+      .filter((conv) => conv.userId === userId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
-  async createConversation(title: string): Promise<Conversation> {
+  async createConversation(userId: string, title: string): Promise<Conversation> {
     const id = this.conversationIdCounter++;
     const conversation: Conversation = {
       id,
+      userId,
       title,
       createdAt: new Date(),
     };
