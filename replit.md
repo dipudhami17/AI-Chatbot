@@ -24,11 +24,10 @@ Preferred communication style: Simple, everyday language.
 - **API Style**: RESTful endpoints with streaming support for AI responses
 - **AI Integration**: OpenAI API via Replit AI Integrations (environment variables `AI_INTEGRATIONS_OPENAI_API_KEY` and `AI_INTEGRATIONS_OPENAI_BASE_URL`)
 
-### Database Layer
-- **ORM**: Drizzle ORM with PostgreSQL dialect
-- **Schema Location**: `shared/schema.ts`
-- **Migrations**: Drizzle Kit (`drizzle-kit push` for schema sync)
-- **Tables**: Users, Conversations, Messages with proper foreign key relationships
+### Data Storage
+- **Storage**: In-memory storage (MemStorage) for conversations and messages
+- **Schema Location**: `shared/schema.ts` with Zod validation schemas
+- **Note**: Data persists only during the server session; use PostgreSQL for permanent storage if needed
 
 ### Key Design Patterns
 - **Monorepo Structure**: Client code in `client/`, server in `server/`, shared types in `shared/`
